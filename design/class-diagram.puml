@@ -1,0 +1,37 @@
+@startuml
+title PeerLearn Class Diagram
+skinparam linetype ortho
+
+class User {
+  - userId: int
+  - email: String
+  - passwordHash: String
+  - role: String
+}
+class Subject {
+  - subjectId: int
+  - name: String
+}
+class Explanation {
+  - explanationId: int
+  - title: String
+  - text: String
+  - views: int
+  + averageRating(): double
+}
+class Question {
+  - questionId: int
+  - text: String
+  - answer: String
+}
+class Rating {
+  - value: int
+}
+
+Subject "1" o-- "0..*" Explanation : contains
+User "1" -- "0..*" Explanation : writes
+User "1" -- "0..*" Rating : gives
+User "1" -- "0..*" Question : asks
+Explanation "1" *-- "0..*" Question : has
+Explanation "1" *-- "0..*" Rating : has
+@enduml
