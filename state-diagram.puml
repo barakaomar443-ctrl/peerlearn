@@ -1,0 +1,16 @@
+@startuml
+title Explanation and Question lifecycles
+
+state "Explanation" as E {
+  [*] --> Published : explainer posts
+  Published --> Published : explainer edits
+  Published --> Removed : admin removes
+  Removed --> [*]
+}
+
+state "Question" as Q {
+  [*] --> Open : student asks
+  Open --> Answered : explainer answers
+  Answered --> [*]
+}
+@enduml
