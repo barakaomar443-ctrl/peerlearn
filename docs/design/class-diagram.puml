@@ -1,0 +1,50 @@
+@startuml
+title PeerLearn Class Diagram
+skinparam linetype ortho
+
+class User {
+  - userId: int
+  - email: String
+  - passwordHash: String
+  - role: String
+  + login(password: String): boolean
+}
+class Subject {
+  - subjectId: int
+  - name: String
+}
+class Explanation {
+  - explanationId: int
+  - title: String
+  - text: String
+  - views: int
+  - status: String
+  - summary: String
+  + averageRating(): double
+  + incrementViews()
+  + remove()
+}
+class Question {
+  - questionId: int
+  - text: String
+  - answer: String
+  - status: String
+  + submitAnswer(text: String)
+}
+class Rating {
+  - value: int
+}
+
+Subject "1" o-- "0..*" Explanation : contains
+User "1" -- "0..*" Explanation : writes
+User "1" -- "0..*" Rating : gives
+User "1" -- "0..*" Question : asks
+User "0..*" -- "0..*" Explanation : bookmarks
+Explanation "1" *-- "0..*" Question : has
+Explanation "1" *-- "0..*" Rating : has
+
+note right of Rating
+  value is from 1 to 5.
+  One rating per user and explanation.
+end note
+@enduml
