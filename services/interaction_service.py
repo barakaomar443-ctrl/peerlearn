@@ -59,7 +59,7 @@ def list_bookmarks(db_path, user_id):
                JOIN users u ON u.id = e.author_id
                LEFT JOIN ratings r ON r.explanation_id = e.id
                WHERE b.user_id = ?
-               GROUP BY e.id ORDER BY b.created_at DESC""",
+               GROUP BY e.id, s.name, u.full_name, b.created_at ORDER BY b.created_at DESC""",
             (user_id,),
         ).fetchall()
         return [dict(r) for r in rows]
@@ -139,7 +139,7 @@ def list_related(db_path, explanation_id, limit=3):
                LEFT JOIN ratings r ON r.explanation_id = e.id
                WHERE e.subject_id = (SELECT subject_id FROM explanations WHERE id = ?)
                  AND e.id != ?
-               GROUP BY e.id
+               GROUP BY e.id, s.name, u.full_name
                ORDER BY AVG(r.score) DESC NULLS LAST, e.views DESC
                LIMIT ?""",
             (explanation_id, explanation_id, limit),

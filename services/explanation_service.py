@@ -113,7 +113,7 @@ def delete_explanation(db_path, explanation_id, actor):
 def get_explanation(db_path, explanation_id):
     conn = get_connection(db_path)
     try:
-        row = conn.execute(BASE_QUERY + "WHERE e.id = ?", (explanation_id,)).fetchone()
+        row = conn.execute(BASE_QUERY + "WHERE e.id = ? GROUP BY e.id, u.full_name, s.name", (explanation_id,)).fetchone()
         # LEFT JOIN with aggregates can return one all-NULL row after a delete.
         if row is None or row["id"] is None:
             return None
@@ -169,7 +169,7 @@ def list_explanations(db_path, search="", subject_id=None, category=None,
     sql = BASE_QUERY
     if clauses:
         sql += "WHERE " + " AND ".join(clauses) + " "
-    sql += "GROUP BY e.id ORDER BY e.created_at DESC"
+    sql += "GROUP BY e.id, u.full_name, s.name ORDER BY e.created_at DESC"
     if limit:
         sql += " LIMIT ?"
         params.append(limit)

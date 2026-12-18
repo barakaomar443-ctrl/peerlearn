@@ -9,3 +9,24 @@ __pycache__/
 # Keep user data (database, uploaded files) and backups out of source control.
 data/
 backups/
+
+# Secrets and local databases must never be committed (Supabase URL/password, Gmail App Password, API keys)
+.env.*
+!.env.example
+secrets.toml
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+peerlearn_full_backup_*.zip
+diagnose_report.txt
+
+# Internal hand-over notes (contain project identifiers); keep them out of a public repository
+HANDOVER_*.md
+
+
+# Temporary integration copies
+PeerLearn-qa-changes/
+PeerLearn_app_email_changes/
+backup-only-patch/

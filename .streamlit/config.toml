@@ -1,0 +1,18 @@
+[theme]
+base = "light"
+primaryColor = "#d93a31"
+backgroundColor = "#f6f5f2"
+secondaryBackgroundColor = "#efede8"
+textColor = "#1b1a18"
+font = "sans serif"
+
+[browser]
+gatherUsageStats = false
+
+[server]
+maxUploadSize = 50
+
+[client]
+# Visitors see a generic message instead of stack traces (which can contain SQL or connection details).
+# The full error stays in the app logs (Streamlit Cloud > Manage app > Logs).
+showErrorDetails = "none"

@@ -6,25 +6,48 @@ Run locally with:
 """
 
 import html
+import logging
 import os
+import re
 import streamlit as st
+
+
+_TRUE = ("1", "true", "yes", "on")
+_CONFIG_NAME = re.compile(r"^[A-Z][A-Z0-9_]*$")
+_secrets_unreadable = False      # True when a Secrets file exists but is not valid TOML (see the check after set_page_config)
 
 
 def _load_streamlit_secrets_into_env() -> None:
     """Hosted deployments keep settings in Streamlit "Secrets"; expose plain values as environment variables
-    (real environment variables win). Must run before the modules below read their configuration."""
+    (real environment variables win). Must run before the modules below read their configuration.
+
+    * Top-level values are exported as they are. Values inside a [table] are exported too when their name looks like a
+      setting (UPPER_CASE), so a DATABASE_URL pasted under a table header is not silently ignored.
+    * "No secrets at all" (a normal local run) is fine; a Secrets file that exists but cannot be parsed is remembered,
+      and the app refuses to start instead of quietly falling back to the temporary SQLite file.
+    """
+    global _secrets_unreadable
+
+    def export(mapping, depth=0):
+        for key, value in mapping.items():
+            if isinstance(value, (str, int, float, bool)):
+                if depth == 0 or _CONFIG_NAME.match(str(key)):
+                    os.environ.setdefault(str(key), str(value))
+            elif hasattr(value, "items") and depth < 2:
+                export(value, depth + 1)
+
     try:
-        for key, value in st.secrets.items():
-            if isinstance(value, (str, int, float, bool)) and key not in os.environ:
-                os.environ[key] = str(value)
-    except Exception:   # no secrets configured (local run)
-        pass
+        export(st.secrets)
+    except Exception as exc:
+        if "parsing" in str(exc).lower():          # "Error parsing secrets file ..." (invalid TOML)
+            _secrets_unreadable = True
+        # otherwise: no secrets configured (local run)
 
 
 _load_streamlit_secrets_into_env()
 
 from curriculum import sync_curriculum  # noqa: E402
-from database import init_db, seed_demo_data  # noqa: E402
+from database import init_db, seed_demo_data, using_postgres  # noqa: E402
 from peerlearn_pages import dashboard  # noqa: E402
 from utils.helpers import current_user, init_session, is_logged_in, logout_user  # noqa: E402
 from ui.i18n import LANGUAGES, LANG_KEY, apply_direction, install_auto_translate, t  # noqa: E402
@@ -40,20 +63,61 @@ st.set_page_config(
 
 init_session()
 
+_log = logging.getLogger("peerlearn.startup")
+
+if _secrets_unreadable:
+    st.error(t("The app settings (Secrets) could not be read."))
+    st.info(t('The Secrets text is not valid TOML. Every value needs quotes, for example: DATABASE_URL = "postgresql://...". '
+              "The app was stopped on purpose so it does not run on a temporary database."))
+    st.stop()
+
+if os.getenv("PEERLEARN_REQUIRE_POSTGRES", "").strip().lower() in _TRUE and not using_postgres():
+    # Optional safety latch for production: never silently serve (and lose) data on the temporary SQLite file.
+    st.error(t("PeerLearn cannot reach its database right now."))
+    st.info(t("This site is set to require PostgreSQL, but no working DATABASE_URL was found in the settings. "
+              "The app was stopped on purpose so it does not run on a temporary database."))
+    st.stop()
+
+
+@st.cache_resource(show_spinner=False)
+def _bootstrap_admin_once():
+    """First admin from PEERLEARN_ADMIN_* (no shell needed). Runs once per server process, not on every rerun.
+    A configuration problem goes to the app logs only: visitors must not see deployment details."""
+    from services.auth_service import ensure_bootstrap_admin
+    status, error = ensure_bootstrap_admin()
+    if error:
+        _log.warning("Bootstrap admin not created: %s", error)
+    return status
+
+
 # Create tables on first run, then seed clearly-labeled demo content.
-init_db()
-sync_curriculum()  # idempotent: faculty subjects + level/track mapping
-from services.auth_service import ensure_bootstrap_admin  # noqa: E402
-_admin_status, _admin_error = ensure_bootstrap_admin()   # first admin from PEERLEARN_ADMIN_* (no shell needed)
-if _admin_error:
-    st.warning(_admin_error)
-if os.getenv("PEERLEARN_SEED_DEMO", "false").lower() in ("1", "true", "yes"):
+try:
+    init_db()
+    sync_curriculum()  # idempotent: faculty subjects + level/track mapping
+    _bootstrap_admin_once()
+except Exception as _exc:
+    if type(_exc).__name__ != "DatabaseUnavailable":       # (a real bug: let Streamlit report it)
+        raise
+    _log.error("Database unavailable at startup (%s)", _exc)
+    st.error(t("PeerLearn cannot reach its database right now."))
+    st.info(t("Please wait a minute and press Try again. If it keeps happening, the administrator should check the "
+              "database (for example a paused Supabase project) and the app logs."))
+    st.button(t("Try again"))
+    st.stop()
+
+# Demo accounts have publicly known passwords (admin123 ...). Never create them on a PostgreSQL (production) database
+# unless someone deliberately opts in with PEERLEARN_ALLOW_DEMO_SEED_ON_POSTGRES=true.
+SEED_DEMO = os.getenv("PEERLEARN_SEED_DEMO", "false").strip().lower() in _TRUE
+if SEED_DEMO and using_postgres() and os.getenv("PEERLEARN_ALLOW_DEMO_SEED_ON_POSTGRES", "").strip().lower() not in _TRUE:
+    _log.warning("PEERLEARN_SEED_DEMO ignored: demo accounts are not created on a PostgreSQL database.")
+    SEED_DEMO = False
+if SEED_DEMO:
     seed_demo_data()
 
 active_user = current_user()
 dark_mode = bool(st.session_state.get("ui_dark", False))  # logged-out default
 if active_user:
-    # Revalidate identity and role against SQLite on each rerun. This prevents
+    # Revalidate identity and role against the database on each rerun. This prevents
     # deleted accounts and stale privileged sessions after an admin role change.
     from services.auth_service import get_user_by_id, user_to_session
     from utils.helpers import logout_user
@@ -165,7 +229,7 @@ with st.sidebar:
     if not is_logged_in():
         st.radio("Navigate", ["Login", "Register"], format_func=t,
                  key="auth_choice", label_visibility="collapsed")
-        if os.getenv("PEERLEARN_SEED_DEMO", "false").lower() in ("1", "true", "yes"):
+        if SEED_DEMO:
             st.divider()
             st.caption("Local demo accounts are listed in the README.")
     else:

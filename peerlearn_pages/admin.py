@@ -118,6 +118,8 @@ def render():
 
     # ---- Data export ---------------------------------------------------------
     with tab_export:
+        _full_backup_section()
+        st.divider()
         st.subheader("Export users (CSV)")
         st.caption("All user records with contribution counts.")
         if st.button("Download users CSV"):
@@ -138,11 +140,42 @@ def render():
                                mime="application/json")
 
 
+def _full_backup_section():
+    """Complete backup (database incl. password hashes + all uploaded files) as one verified ZIP."""
+    import database
+    from services import backup_service
+    st.subheader("Full backup (database + uploaded files)")
+    if getattr(database, "using_postgres", lambda _p=None: False)(None):
+        st.info("This site uses PostgreSQL. Back up through Supabase (Database > Backups) or pg_dump; "
+                "see DATA_PRESERVATION.md.")
+        return
+    st.caption("One ZIP with the whole database (users with their password hashes, explanations, groups, chats, GPA "
+               "data...) and every uploaded file, plus a checksum manifest. Keep it private: it contains all user data. "
+               "Creating it only reads the data; nothing is changed.")
+    if st.button("Create full backup"):
+        try:
+            path = backup_service.create_full_backup(None)
+            result = backup_service.verify_backup(path)
+        except (RuntimeError, OSError) as exc:
+            st.error(f"Backup failed: {exc}")
+            return
+        if not result["ok"]:
+            st.error("The backup did not pass verification: " + "; ".join(result["problems"]))
+            return
+        st.success(f"Backup verified: {sum(result['table_counts'].values())} rows in "
+                   f"{len([n for n, c in result['table_counts'].items() if c])} tables, {result['files']} uploaded file(s).")
+        st.download_button("Download backup ZIP", path.read_bytes(), file_name=path.name, mime="application/zip")
+
+
 _EMAIL_ERRORS = {
-    "not_configured": "SMTP is not configured in .env.",
-    "auth": "The mail server rejected the username or password. For Gmail use an App password.",
-    "connection": "Could not reach the mail server (check SMTP_HOST, SMTP_PORT and SMTP_SECURITY).",
+    "not_configured": "SMTP is not configured (.env on your computer, or Secrets on Streamlit Cloud).",
+    "auth": "The mail server rejected the username or password. For Gmail use a 16-character App password "
+            "(2-Step Verification must be on), not your normal password.",
+    "connection": "Could not reach the mail server (check SMTP_HOST and SMTP_PORT, and the internet connection).",
+    "timeout": "The mail server did not answer in time. Check SMTP_PORT and SMTP_SECURITY (587 + starttls, or 465 + ssl).",
+    "tls": "The secure connection to the mail server failed. Use SMTP_SECURITY=starttls with port 587, or ssl with port 465.",
     "rejected": "The mail server refused the message.",
+    "error": "Unexpected error while sending (see the app logs).",
 }
 
 
@@ -152,12 +185,13 @@ def _email_settings(user):
     label = "Email for password reset: ready" if status["configured"] else "Email for password reset: not set up"
     with st.expander(label, expanded=not status["configured"]):
         if not status["configured"]:
-            st.warning("Forgot-password emails cannot be sent yet. Add these lines to the .env file next to app.py "
-                       "(Gmail example; use an App password, not your normal password):")
-            st.code("SMTP_HOST=smtp.gmail.com\nSMTP_PORT=587\nSMTP_USER=you@gmail.com\nSMTP_PASSWORD=your-app-password",
+            st.warning("Forgot-password emails cannot be sent yet. On your computer add these lines to the .env file next to "
+                       "app.py. On Streamlit Cloud paste them in App settings > Secrets with the values in quotes "
+                       '(SMTP_HOST = "smtp.gmail.com"). Gmail example; use an App password, not your normal password:')
+            st.code("SMTP_HOST=smtp.gmail.com\nSMTP_PORT=587\nSMTP_USER=you@gmail.com\nSMTP_PASSWORD=your-app-password\nSMTP_FROM=PeerLearn <you@gmail.com>",
                     language="bash")
             st.caption("Free options: a Gmail account with 2-step verification and an App password, or the free SMTP plan of "
-                       "Brevo or Mailjet. Changes in .env apply without restarting.")
+                       "Brevo or Mailjet. Changes in .env apply without restarting; Secrets changes apply after the app restarts itself.")
             return
         st.write(f"Server: `{status['host']}:{status['port']}` ({status['security']}) · From: `{status['sender']}`")
         if email_service.last_error:

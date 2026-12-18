@@ -119,22 +119,26 @@ def top_authors(db_path, limit=5):
 
 
 def activity_last_days(db_path, days=14):
-    """Counts of explanations, ratings, and comments per day for recent days."""
+    """Counts of explanations, ratings, and comments per day for recent days (oldest first, UTC days).
+
+    The day list is built in Python and the counts come from three grouped queries, so the same code runs on
+    SQLite and PostgreSQL (the old query relied on SQLite-only date arithmetic).
+    """
+    from datetime import datetime, timedelta, timezone
+    days = max(1, min(int(days), 14))
+    today = datetime.now(timezone.utc).date()
+    dates = [(today - timedelta(days=days - 1 - i)).isoformat() for i in range(days)]
     conn = get_connection(db_path)
     try:
-        rows = conn.execute(
-            f"""SELECT d.date,
-                  (SELECT COUNT(*) FROM explanations e WHERE substr(e.created_at, 1, 10) = d.date) AS explanations,
-                  (SELECT COUNT(*) FROM ratings r WHERE substr(r.created_at, 1, 10) = d.date) AS ratings,
-                  (SELECT COUNT(*) FROM comments c WHERE substr(c.created_at, 1, 10) = d.date) AS comments
-                FROM (SELECT date('now', '-{int(days) - 1} days', '+' || (v.value) || ' days') AS date
-                      FROM (SELECT 0 AS value UNION SELECT 1 UNION SELECT 2 UNION SELECT 3
-                            UNION SELECT 4 UNION SELECT 5 UNION SELECT 6 UNION SELECT 7
-                            UNION SELECT 8 UNION SELECT 9 UNION SELECT 10 UNION SELECT 11
-                            UNION SELECT 12 UNION SELECT 13) v
-                      WHERE v.value < {int(days)})
-                ORDER BY d.date""",
-        ).fetchall()
-        return [dict(r) for r in rows]
+        counts = {}
+        for key, table in (("explanations", "explanations"), ("ratings", "ratings"), ("comments", "comments")):
+            rows = conn.execute(
+                f"SELECT substr(created_at, 1, 10) AS day, COUNT(*) AS n FROM {table} "
+                "WHERE substr(created_at, 1, 10) >= ? GROUP BY substr(created_at, 1, 10)",
+                (dates[0],),
+            ).fetchall()
+            counts[key] = {r["day"]: r["n"] for r in rows}
+        return [{"date": d, "explanations": counts["explanations"].get(d, 0),
+                 "ratings": counts["ratings"].get(d, 0), "comments": counts["comments"].get(d, 0)} for d in dates]
     finally:
         conn.close()

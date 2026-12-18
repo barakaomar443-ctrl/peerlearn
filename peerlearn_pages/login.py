@@ -54,7 +54,7 @@ def _forgot_password():
     if result == "invalid_email":
         st.error(t("Enter a valid email address."))
     elif result == "not_configured":
-        st.error(t("Email sending is not set up on this server yet. Ask the administrator to configure SMTP in .env."))
+        st.error(t("Email sending is not set up on this server yet. Please contact the administrator."))
     else:   # identical for existing and unknown addresses
         st.success(t("If an account exists for this email, a new temporary password is on its way. "
                      "It can take a minute, and please check your spam folder. You can ask again after 10 minutes."))

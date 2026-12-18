@@ -51,6 +51,7 @@ def test_ollama_not_running_is_reported(monkeypatch):
     assert status["configured"] is False and status["reason"] == "not_running"
 
 
+@pytest.mark.real_env_loader
 def test_env_file_handles_comments_and_quotes(tmp_path, monkeypatch):
     env = tmp_path / ".env"
     env.write_text('AI_PROVIDER=groq   # free tier\nGROQ_API_KEY="abc # not a comment"\n', encoding="utf-8")

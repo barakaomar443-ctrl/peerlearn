@@ -53,15 +53,40 @@ def register_user(db_path, username, email, password, full_name, role):
         if existing:
             return None, "That username or email is already registered."
 
-        cursor = conn.execute(
-            """INSERT INTO users (username, email, password_hash, full_name, role)
-               VALUES (?, ?, ?, ?, ?)""",
-            (username.strip(), email.strip(), hash_password(password), full_name.strip(), role),
-        )
-        conn.commit()
+        try:
+            cursor = conn.execute(
+                """INSERT INTO users (username, email, password_hash, full_name, role)
+                   VALUES (?, ?, ?, ?, ?)""",
+                (username.strip(), email.strip(), hash_password(password), full_name.strip(), role),
+            )
+            conn.commit()
+        except Exception as exc:
+            # Two submissions of the same form (double click, two tabs) can both pass the check above; the UNIQUE
+            # constraint then rejects the second. Show the normal message instead of crashing the page.
+            if _is_integrity_error(exc):
+                return None, "That username or email is already registered."
+            raise
         return get_user_by_id(db_path, cursor.lastrowid), None
     finally:
         conn.close()
+
+
+def _is_integrity_error(exc: BaseException) -> bool:
+    """True for sqlite3.IntegrityError and psycopg's IntegrityError/UniqueViolation (checked by name so that this
+    module needs neither driver)."""
+    return any(cls.__name__ in ("IntegrityError", "UniqueViolation") for cls in type(exc).__mro__)
+
+
+LOGIN_FAILED = "Incorrect username/email or password. Please try again."
+_DUMMY_HASH = None
+
+
+def _dummy_hash() -> str:
+    """A real bcrypt hash (computed once) used to spend the same time when the account does not exist."""
+    global _DUMMY_HASH
+    if _DUMMY_HASH is None:
+        _DUMMY_HASH = hash_password("not-a-real-password-1")
+    return _DUMMY_HASH
 
 
 def login_user(db_path, username_or_email, password):
@@ -80,10 +105,13 @@ def login_user(db_path, username_or_email, password):
     finally:
         conn.close()
 
-    if row is None:
-        return None, "No account found with that username or email."
-
     from database import verify_password
+
+    if row is None:
+        # Same message and (about) the same time as a wrong password, so the form cannot be used to find out
+        # which usernames/emails are registered.
+        verify_password(password, _dummy_hash())
+        return None, LOGIN_FAILED
 
     used_reset = False
     if not verify_password(password, row["password_hash"]):
@@ -91,7 +119,7 @@ def login_user(db_path, username_or_email, password):
         if _reset_password_matches(db_path, row["id"], password):
             used_reset = True
         else:
-            return None, "Incorrect password. Please try again."
+            return None, LOGIN_FAILED
 
     # Block suspended accounts (checked AFTER password verification)
     if row["account_status"] != "active":
@@ -242,23 +270,27 @@ def request_password_reset(db_path, email):
     try:
         row = conn.execute("SELECT id, full_name, email, account_status, reset_requested_at FROM users WHERE email = ?",
                            (email,)).fetchone()
-        if row is None or row["account_status"] != "active":
-            return "sent"
-        if row["reset_requested_at"]:
-            last = datetime.strptime(row["reset_requested_at"], "%Y-%m-%d %H:%M:%S")
-            if datetime.now(timezone.utc).replace(tzinfo=None) - last < timedelta(minutes=RESET_COOLDOWN_MINUTES):
-                return "sent"                                    # silently throttled
-        password = generate_temp_password()
-        subject, text, html = _reset_email(row["full_name"], password)
-        ok, _ = email_service.send_email(row["email"], subject, text, html)
-        if ok:
+    finally:
+        conn.close()                 # released BEFORE the slow mail send: a pooled PostgreSQL connection must not wait on SMTP
+    if row is None or row["account_status"] != "active":
+        return "sent"
+    if row["reset_requested_at"]:
+        last = datetime.strptime(row["reset_requested_at"], "%Y-%m-%d %H:%M:%S")
+        if datetime.now(timezone.utc).replace(tzinfo=None) - last < timedelta(minutes=RESET_COOLDOWN_MINUTES):
+            return "sent"                                    # silently throttled
+    password = generate_temp_password()
+    subject, text, html = _reset_email(row["full_name"], password)
+    ok, _ = email_service.send_email(row["email"], subject, text, html)
+    if ok:
+        conn = get_connection(db_path)
+        try:
             conn.execute("UPDATE users SET reset_hash = ?, reset_expires = datetime('now', ?), "
                          "reset_requested_at = datetime('now') WHERE id = ?",
                          (hash_password(password), f"+{RESET_MINUTES} minutes", row["id"]))
             conn.commit()
-        return "sent"
-    finally:
-        conn.close()
+        finally:
+            conn.close()
+    return "sent"
 
 
 def must_change_password(db_path, user_id) -> bool:

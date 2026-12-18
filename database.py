@@ -26,8 +26,44 @@ if not DB_PATH.is_absolute():
 BCRYPT_ROUNDS = 12
 
 
+# ---------------------------------------------------------------------------------------------------------
+# Backend selection
+#   * SQLite  (default): local development, the test-suite and the old production database.
+#   * PostgreSQL: set DATABASE_URL (Supabase Transaction Pooler, port 6543). Services call get_connection(None),
+#     so the production app uses PostgreSQL while anything that passes an explicit SQLite path (scripts, tests,
+#     the SQLite -> PostgreSQL migration reading the old file) keeps using SQLite.
+# ---------------------------------------------------------------------------------------------------------
+_pg_test = None    # (url, schema) while the PostgreSQL test-suite is running; set only by tests/conftest.py
+
+
+def database_url() -> str:
+    """The configured PostgreSQL URL ('' = use SQLite). Never returns a URL inside a pytest run (see below)."""
+    if _pg_test:
+        return _pg_test[0]
+    if os.environ.get("PYTEST_CURRENT_TEST"):
+        return ""            # tests must never be able to reach a real (production) database through DATABASE_URL
+    return os.environ.get("DATABASE_URL", "").strip()
+
+
+def using_postgres(db_path=None) -> bool:
+    """True when this call should go to PostgreSQL: always in PostgreSQL test mode, otherwise only when no explicit
+    SQLite path is given and DATABASE_URL is set."""
+    if _pg_test:
+        return True
+    return db_path is None and bool(database_url())
+
+
 def get_connection(db_path=None):
-    """Open a new SQLite connection with foreign keys and WAL enabled."""
+    """Open a connection. SQLite: foreign keys + WAL. PostgreSQL: a pooled, sqlite3-compatible wrapper."""
+    if using_postgres(db_path):
+        import pg_compat
+        if _pg_test:
+            return pg_compat.connect_isolated(*_pg_test)
+        try:
+            pool_max = int(os.environ.get("PEERLEARN_PG_POOL_MAX", "5"))
+        except ValueError:
+            pool_max = 5
+        return pg_compat.connect(database_url(), max_size=max(1, pool_max))
     path = Path(db_path) if db_path else DB_PATH
     path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(str(path))
@@ -356,8 +392,31 @@ CREATE TABLE IF NOT EXISTS user_achievements (
 """
 
 
+POSTGRES_SCHEMA_FILE = Path(__file__).parent / "schema_postgres.sql"
+_pg_ready: set = set()     # PostgreSQL URLs whose schema was already checked by this process
+
+
 def init_db(db_path=None):
-    """Create all tables and indexes, and migrate older databases in place."""
+    """Create all tables and indexes (and migrate older SQLite databases in place).
+
+    PostgreSQL: runs schema_postgres.sql, which is idempotent. It runs once per process (Streamlit calls init_db on
+    every rerun and each round trip to a remote database costs time) under an advisory lock, so several sessions
+    starting at once cannot collide while creating tables.
+    """
+    if using_postgres(db_path):
+        key = (_pg_test or (database_url(),))
+        if key in _pg_ready:
+            return
+        import pg_compat
+        conn = get_connection(db_path)
+        try:
+            conn.execute("SELECT pg_advisory_xact_lock(?)", (pg_compat.SCHEMA_LOCK_KEY,))
+            conn.run_script(POSTGRES_SCHEMA_FILE.read_text(encoding="utf-8"))
+            conn.commit()
+        finally:
+            conn.close()
+        _pg_ready.add(key)
+        return
     conn = get_connection(db_path)
     try:
         conn.executescript(SCHEMA)

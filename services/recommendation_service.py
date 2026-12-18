@@ -27,7 +27,7 @@ def recommendations_for_user(db_path, user_id, limit=5):
                WHERE e.author_id != ?
                  AND e.id NOT IN (SELECT explanation_id FROM completions WHERE user_id = ?)
                  AND e.id NOT IN (SELECT explanation_id FROM bookmarks WHERE user_id = ?)
-               GROUP BY e.id""",
+               GROUP BY e.id, s.name, u.full_name""",
             (user_id, user_id, user_id),
         ).fetchall()
 
@@ -72,7 +72,7 @@ def trending(db_path, limit=5):
                JOIN subjects s ON s.id = e.subject_id
                JOIN users u ON u.id = e.author_id
                LEFT JOIN ratings r ON r.explanation_id = e.id
-               GROUP BY e.id ORDER BY e.views DESC, e.created_at DESC LIMIT ?""",
+               GROUP BY e.id, s.name, u.full_name ORDER BY e.views DESC, e.created_at DESC LIMIT ?""",
             (limit,),
         ).fetchall()
         return [dict(r) for r in rows]

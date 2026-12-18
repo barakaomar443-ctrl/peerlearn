@@ -191,6 +191,7 @@ Backups use SQLite's online backup API and are integrity-checked. Restore valida
 ## Deployment
 
 **Free and quick (for trying it with friends): Streamlit Community Cloud, step by step in [`DEPLOY.md`](DEPLOY.md).**
+Checklist: [`DEPLOY_CHECKLIST.md`](DEPLOY_CHECKLIST.md). Secrets and Gmail: [`STREAMLIT_SECRETS_AND_GMAIL.md`](STREAMLIT_SECRETS_AND_GMAIL.md). Moving data to PostgreSQL: [`DATABASE_MIGRATION.md`](DATABASE_MIGRATION.md).
 Settings go into the app's *Secrets* (same names as `.env.example`). Because hosts without a terminal cannot run
 `scripts/create_admin.py`, the first administrator can be created at startup from `PEERLEARN_ADMIN_USERNAME`,
 `PEERLEARN_ADMIN_EMAIL` and `PEERLEARN_ADMIN_PASSWORD` (only when no admin exists yet; remove the password afterwards).

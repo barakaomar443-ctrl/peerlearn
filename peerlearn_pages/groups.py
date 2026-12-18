@@ -345,13 +345,18 @@ def _group_space(db, user, group_id):
                     st.rerun()
         elif is_owner and group["owner_id"] == user["id"]:
             st.caption(t("Owners cannot leave their own group. Delete it instead."))
-        if is_owner and st.button(t("Delete group"), type="primary"):
-            error = group_service.delete_group(db, group_id, user)
-            if error:
-                st.error(error)
-            else:
-                st.session_state.pop("open_group", None)
-                st.rerun()
+        if is_owner:
+            st.divider()
+            st.warning(t("Deleting the group removes its chat, files, resources and sessions for everyone. This cannot be undone."))
+            sure = st.checkbox(t("I understand, delete this group"), key=f"del_sure_{group_id}")
+            if st.button(t("Delete group"), type="primary", disabled=not sure, key=f"del_{group_id}"):
+                error = group_service.delete_group(db, group_id, user)
+                if error:
+                    st.error(t(error))
+                else:
+                    st.session_state.pop("open_group", None)
+                    st.toast(t("Group deleted."))
+                    st.rerun()
 
     if not is_member and st.button(t("Join this group")):
         error = group_service.join_group(db, group_id, user["id"])

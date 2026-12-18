@@ -291,8 +291,24 @@ AR = {
     "This image could not be opened.": "ماقدرناش نفتح الصورة دي.",
     "This file could not be read (it may be damaged).": "ماقدرناش نقرأ الملف ده (ممكن يكون تالف).",
     "A reader library is missing on the server. Run: pip install -r requirements.txt": "مكتبة قراءة ناقصة على السيرفر. شغّل: pip install -r requirements.txt",
+    # ---- group deletion confirmation ----
+    "Deleting the group removes its chat, files, resources and sessions for everyone. This cannot be undone.": "حذف المجموعة بيمسح الشات والملفات والمصادر والجلسات عند الجميع، ومش ممكن التراجع عنه.",
+    "I understand, delete this group": "فاهم، احذف المجموعة دي",
+    "Group deleted.": "تم حذف المجموعة.",
 }
 # Long strings matched by prefix (they contain code or settings names).
+# Added with the application/e-mail review (additive; keys are the English UI text).
+AR.update({
+    "Incorrect username/email or password. Please try again.": "اسم المستخدم/الإيميل أو كلمة المرور غير صحيحة. حاول مرة تانية.",
+    "Email sending is not set up on this server yet. Please contact the administrator.": "إرسال الإيميل لسه مش مفعّل على السيرفر. كلّم المسؤول.",
+    "PeerLearn cannot reach its database right now.": "PeerLearn مش قادر يوصل لقاعدة البيانات دلوقتي.",
+    "Please wait a minute and press Try again. If it keeps happening, the administrator should check the database (for example a paused Supabase project) and the app logs.": "استنى دقيقة واضغط حاول تاني. لو المشكلة مستمرة، المسؤول لازم يراجع قاعدة البيانات (مثلاً مشروع Supabase موقوف) وسجل التطبيق.",
+    "Try again": "حاول تاني",
+    "The app settings (Secrets) could not be read.": "مش قادر أقرأ إعدادات التطبيق (Secrets).",
+    "The Secrets text is not valid TOML. Every value needs quotes, for example: DATABASE_URL = \"postgresql://...\". The app was stopped on purpose so it does not run on a temporary database.": "نص الـ Secrets مش بصيغة TOML صحيحة. كل قيمة لازم تتكتب بين علامتي تنصيص، مثلاً: DATABASE_URL = \"postgresql://...\". التطبيق اتوقف عمداً عشان ما يشتغلش على قاعدة بيانات مؤقتة.",
+    "This site is set to require PostgreSQL, but no working DATABASE_URL was found in the settings. The app was stopped on purpose so it does not run on a temporary database.": "الموقع ده مضبوط يشترط PostgreSQL، بس مفيش DATABASE_URL شغال في الإعدادات. التطبيق اتوقف عمداً عشان ما يشتغلش على قاعدة بيانات مؤقتة.",
+})
+
 AR_PREFIX = {
     "Ollama is selected but is not running.": "تم اختيار Ollama لكنه غير شغّال. شغّل تطبيق Ollama ونزّل النموذج المحدد في ملف `.env` (الافتراضي `llama3.2:3b`). هذا النموذج المجاني يعمل على جهازك ولا يرسل محتوى المذاكرة لأي خدمة خارجية.",
     "**Offline study toolkit**": "**أدوات المذاكرة بدون إنترنت** — لا يوجد مزوّد ذكاء اصطناعي متصل. لاستخدام ذكاء اصطناعي محلي مجاني ثبّت Ollama واضبط `AI_PROVIDER=ollama` في `.env`، أو اضبط مزوّداً ومفتاح API. المفاتيح تبقى على الخادم.",

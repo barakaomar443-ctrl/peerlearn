@@ -124,17 +124,11 @@ def test_top_subjects_and_authors(base):
     assert authors and authors[0]["avg_rating"] == 5.0
 
 
-def test_analytics_does_not_invent_data(base):
+def test_analytics_does_not_invent_data(tmp_db):
     """Empty platform must report zeros, not fabricated numbers."""
-    import tempfile, pathlib
-    import database
-
-    with tempfile.TemporaryDirectory() as tmp:
-        db_path = pathlib.Path(tmp) / "empty.db"
-        database.init_db(db_path)
-        stats = analytics_service.platform_stats(db_path)
-        assert stats["users"] == 0 and stats["explanations"] == 0
-        assert stats["avg_rating"] is None
+    stats = analytics_service.platform_stats(tmp_db)
+    assert stats["users"] == 0 and stats["explanations"] == 0
+    assert stats["avg_rating"] is None
 
 
 # ---- Phase 6: profiles --------------------------------------------------------
@@ -276,7 +270,7 @@ def test_suspended_column_exists(base):
 
     conn = get_connection(base["db"])
     try:
-        cols = {r[1] for r in conn.execute("PRAGMA table_info(users)").fetchall()}
+        cur = conn.execute("SELECT account_status FROM users WHERE 1 = 0")   # portable: fails if the column is missing
+        assert cur.fetchall() == []
     finally:
         conn.close()
-    assert "account_status" in cols

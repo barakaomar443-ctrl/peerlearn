@@ -139,8 +139,8 @@ def month_ranking(db_path, month, scope="all", value="", viewer_id=None, limit=2
         JOIN users u ON u.id = e.user_id
         LEFT JOIN user_profiles p ON p.user_id = u.id
         WHERE {' AND '.join(where)}
-        GROUP BY u.id
-        HAVING xp > 0
+        GROUP BY u.id, p.profile_public, p.track, p.level, p.batch
+        HAVING SUM(e.points) > 0
         ORDER BY xp DESC, days DESC, u.id ASC
         LIMIT ?"""
     conn = get_connection(db_path)

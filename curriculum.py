@@ -6,6 +6,7 @@ idempotent and safe to run on every startup: it never deletes user content.
 Old demo subjects are merged into their closest curriculum subject first.
 """
 
+import database
 from database import get_connection
 
 # (level_key, track_key, [subjects])
@@ -104,11 +105,27 @@ def unique_subjects():
     return list(seen.values())
 
 
+_pg_synced: set = set()    # PostgreSQL targets already synced by this process
+
+
+def _ensure_programs_table(conn, db_path):
+    """SQLite: create subject_programs if missing. PostgreSQL: it is part of schema_postgres.sql (init_db)."""
+    if not database.using_postgres(db_path):
+        conn.executescript(SCHEMA)
+
+
 def sync_curriculum(db_path=None):
-    """Create/refresh curriculum subjects and their level/track mapping."""
+    """Create/refresh curriculum subjects and their level/track mapping.
+
+    On PostgreSQL this runs once per process (Streamlit reruns the script on every click and each query is a
+    network round trip); it is idempotent, so running it again after a restart is harmless.
+    """
+    pg_key = (database._pg_test or (database.database_url(),)) if database.using_postgres(db_path) else None
+    if pg_key is not None and pg_key in _pg_synced:
+        return
     conn = get_connection(db_path)
     try:
-        conn.executescript(SCHEMA)
+        _ensure_programs_table(conn, db_path)
         ids = {}
         for name, level in unique_subjects():
             row = conn.execute("SELECT id FROM subjects WHERE name = ?", (name,)).fetchone()
@@ -143,6 +160,8 @@ def sync_curriculum(db_path=None):
             if used == 0:  # never delete a subject that still holds explanations
                 conn.execute("DELETE FROM subjects WHERE id = ?", (row["id"],))
         conn.commit()
+        if pg_key is not None:
+            _pg_synced.add(pg_key)
     finally:
         conn.close()
 
@@ -151,7 +170,7 @@ def programs_for(db_path=None):
     """Return {subject_id: [(level, track), ...]}."""
     conn = get_connection(db_path)
     try:
-        conn.executescript(SCHEMA)
+        _ensure_programs_table(conn, db_path)
         out = {}
         for r in conn.execute("SELECT subject_id, level, track FROM subject_programs"):
             out.setdefault(r["subject_id"], []).append((r["level"], r["track"]))

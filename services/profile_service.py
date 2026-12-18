@@ -118,7 +118,7 @@ def get_profile(db_path, user_id):
                       AVG(r.score) AS avg_rating, COUNT(r.id) AS rating_count
                FROM explanations e JOIN subjects s ON s.id=e.subject_id
                LEFT JOIN ratings r ON r.explanation_id=e.id
-               WHERE e.author_id=? GROUP BY e.id ORDER BY e.created_at DESC""",
+               WHERE e.author_id=? GROUP BY e.id, s.name ORDER BY e.created_at DESC""",
             (user_id,),
         ).fetchall()
         profile["total_views"] = sum(e["views"] for e in profile["explanations"])

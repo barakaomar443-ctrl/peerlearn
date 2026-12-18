@@ -72,13 +72,17 @@ def test_login_success_by_email(seeded_db):
 def test_login_wrong_password(seeded_db):
     user, error = auth_service.login_user(seeded_db, "sara_student", "wrongpass1")
     assert user is None
-    assert "incorrect password" in error.lower()
+    # One message for "wrong password" and "no such account" (see test_login_unknown_user): no account enumeration.
+    assert error == auth_service.LOGIN_FAILED and "password" in error.lower()
 
 
 def test_login_unknown_user(seeded_db):
     user, error = auth_service.login_user(seeded_db, "ghost", "whatever1")
     assert user is None
-    assert "no account" in error.lower()
+    # Previously asserted "no account" (which told an attacker the name is free). Now it must be indistinguishable
+    # from a wrong password.
+    assert error == auth_service.LOGIN_FAILED and "no account" not in error.lower()
+    assert error == auth_service.login_user(seeded_db, "sara_student", "wrongpass1")[1]
 
 
 def test_password_is_never_stored_plain(tmp_db):
