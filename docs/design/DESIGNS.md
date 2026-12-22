@@ -98,3 +98,61 @@ stateDiagram-v2
   Answered --> Answered : explainer edits answer
   Answered --> [*]
 ```
+## Sequence Diagrams
+
+### Login
+```mermaid
+sequenceDiagram
+  actor U as User
+  participant P as Login Page
+  participant A as auth_service
+  participant DB as Database
+  U->>P: username/email + password
+  P->>A: login_user()
+  A->>DB: find user
+  DB-->>A: user row
+  alt valid password
+    A-->>P: user
+    P-->>U: Dashboard
+  else wrong credentials
+    A-->>P: error
+    P-->>U: show error
+  end
+```
+
+### Post Explanation
+```mermaid
+sequenceDiagram
+  actor E as Explainer
+  participant P as Explanations Page
+  participant S as explanation_service
+  participant DB as Database
+  E->>P: subject, title, content
+  P->>S: create_explanation()
+  alt valid data and allowed role
+    S->>DB: INSERT explanation
+    S-->>P: explanation
+  else invalid
+    S-->>P: error message
+  end
+```
+
+### Rate Explanation
+```mermaid
+sequenceDiagram
+  actor St as Student
+  participant P as Explanations Page
+  participant R as rating_service
+  participant DB as Database
+  participant N as notification_service
+  St->>P: choose 1 to 5
+  P->>R: rate_explanation()
+  R->>DB: check author
+  alt allowed
+    R->>DB: INSERT or UPDATE rating
+    R->>N: notify author
+    R-->>P: success
+  else own explanation or invalid
+    R-->>P: error message
+  end
+```
