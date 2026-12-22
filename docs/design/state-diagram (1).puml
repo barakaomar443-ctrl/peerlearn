@@ -1,0 +1,9 @@
+@startuml
+title Explanation lifecycle
+
+state "Explanation" as E {
+  [*] --> Published : explainer posts
+  Published --> Published : explainer edits
+  Published --> [*] : author or admin deletes
+}
+@enduml

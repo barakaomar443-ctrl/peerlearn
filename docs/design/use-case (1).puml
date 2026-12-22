@@ -1,0 +1,72 @@
+@startuml
+title PeerLearn Use Case Diagram
+left to right direction
+actor User
+actor Student
+actor Explainer
+actor Advisor
+actor Admin
+actor "AI Service" as AI
+
+Student --|> User
+Explainer --|> User
+Advisor --|> User
+Admin --|> User
+
+rectangle "PeerLearn" {
+  usecase "Register / Log in" as UC1
+  usecase "Search Explanations" as UC2
+  usecase "View Explanation" as UC3
+  usecase "Rate Explanation" as UC4
+  usecase "Comment on Explanation" as UC5
+  usecase "Bookmark Explanation" as UC6
+  usecase "Get AI Summary" as UC7
+  usecase "Get AI Quiz" as UC8
+  usecase "View Top Explanations" as UC16
+  usecase "Join Study Group" as UC17
+  usecase "Calculate GPA" as UC18
+  usecase "Post Explanation" as UC9
+  usecase "Edit Explanation" as UC10
+  usecase "Reply to Comment" as UC11
+  usecase "Manage Subjects" as UC12
+  usecase "Remove Explanation" as UC13
+  usecase "View Statistics Dashboard" as UC14
+  usecase "Verify Login" as UC15
+
+  UC4 ..> UC15 : <<include>>
+  UC5 ..> UC15 : <<include>>
+  UC6 ..> UC15 : <<include>>
+  UC9 ..> UC15 : <<include>>
+  UC10 ..> UC15 : <<include>>
+  UC11 ..> UC15 : <<include>>
+  UC4 ..> UC3 : <<extend>>
+  UC5 ..> UC3 : <<extend>>
+  UC7 ..> UC3 : <<extend>>
+  UC8 ..> UC3 : <<extend>>
+}
+
+User -- UC1
+User -- UC2
+User -- UC3
+User -- UC5
+User -- UC6
+User -- UC7
+User -- UC8
+User -- UC11
+User -- UC16
+User -- UC17
+User -- UC18
+Student -- UC4
+Explainer -- UC9
+Explainer -- UC10
+Advisor -- UC9
+Advisor -- UC10
+Admin -- UC9
+Admin -- UC10
+Admin -- UC12
+Admin -- UC13
+Admin -- UC14
+UC7 -- AI
+UC8 -- AI
+skinparam shadowing false
+@enduml

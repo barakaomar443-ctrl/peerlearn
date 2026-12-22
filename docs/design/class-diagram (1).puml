@@ -1,0 +1,56 @@
+@startuml
+title PeerLearn Class Diagram
+skinparam linetype ortho
+
+class User {
+  - userId: int
+  - email: String
+  - passwordHash: String
+  - role: String
+  + login(password: String): boolean
+}
+class Subject {
+  - subjectId: int
+  - name: String
+}
+class Explanation {
+  - explanationId: int
+  - title: String
+  - description: String
+  - content: String
+  - views: int
+  + averageRating(): double
+  + incrementViews()
+  + delete()
+}
+class Comment {
+  - commentId: int
+  - body: String
+  - parentId: int
+}
+class Rating {
+  - value: int
+}
+class StudyGroup
+class GroupMessage
+class GpaTerm
+class GpaCourse
+
+Subject "1" o-- "0..*" Explanation : contains
+User "1" -- "0..*" Explanation : writes
+User "1" -- "0..*" Rating : gives
+User "1" -- "0..*" Comment : writes
+User "0..*" -- "0..*" Explanation : bookmarks
+Explanation "1" *-- "0..*" Comment : has
+Explanation "1" *-- "0..*" Rating : has
+Comment "0..1" -- "0..*" Comment : replies
+User "0..*" -- "0..*" StudyGroup : joins
+StudyGroup "1" *-- "0..*" GroupMessage : has
+User "1" -- "0..*" GpaTerm : records
+GpaTerm "1" *-- "0..*" GpaCourse : contains
+
+note right of Rating
+  value is from 1 to 5.
+  One rating per user and explanation.
+end note
+@enduml
