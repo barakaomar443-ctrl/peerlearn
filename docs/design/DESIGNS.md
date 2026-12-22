@@ -10,14 +10,16 @@ flowchart LR
   S --- UC2(Search Explanations)
   S --- UC3(View Explanation)
   S --- UC4(Rate Explanation)
-  S --- UC5(Ask Question)
+  S --- UC5(Comment on Explanation)
   S --- UC6(Bookmark Explanation)
   S --- UC7(Get AI Summary)
   S --- UC8(Get AI Quiz)
   S --- UC16(View Top Explanations)
+  S --- UC17(Join Study Group)
+  S --- UC18(Calculate GPA)
   E([Explainer]) --- UC9(Post Explanation)
   E --- UC10(Edit Explanation)
-  E --- UC11(Answer Question)
+  E --- UC11(Reply to Comment)
   E -. is a .-> S
   A([Admin]) --- UC1
   A --- UC12(Manage Subjects)
@@ -62,23 +64,30 @@ classDiagram
     +incrementViews()
     +remove()
   }
-  class Question {
-    -int questionId
-    -String text
-    -String answer
-    -String status
-    +submitAnswer(text)
+  class Comment {
+    -int commentId
+    -String body
+    -int parentId
   }
   class Rating {
     -int value
   }
+  class StudyGroup
+  class GroupMessage
+  class GpaTerm
+  class GpaCourse
   Subject "1" o-- "0..*" Explanation : contains
   User "1" --> "0..*" Explanation : writes
   User "1" --> "0..*" Rating : gives
-  User "1" --> "0..*" Question : asks
+  User "1" --> "0..*" Comment : writes
   User "0..*" -- "0..*" Explanation : bookmarks
-  Explanation "1" *-- "0..*" Question : has
+  Explanation "1" *-- "0..*" Comment : has
   Explanation "1" *-- "0..*" Rating : has
+  Comment "0..1" --> "0..*" Comment : replies
+  User "0..*" -- "0..*" StudyGroup : joins
+  StudyGroup "1" *-- "0..*" GroupMessage : has
+  User "1" --> "0..*" GpaTerm : records
+  GpaTerm "1" *-- "0..*" GpaCourse : contains
 ```
 
 ## State Diagrams
@@ -90,14 +99,7 @@ stateDiagram-v2
   Published --> Removed : admin removes
   Removed --> [*]
 ```
-### Question
-```mermaid
-stateDiagram-v2
-  [*] --> Open : student asks
-  Open --> Answered : explainer answers
-  Answered --> Answered : explainer edits answer
-  Answered --> [*]
-```
+
 ## Sequence Diagrams
 
 ### Login
