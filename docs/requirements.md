@@ -38,6 +38,10 @@ Project board: https://github.com/users/barakaomar443-ctrl/projects/4
   so that I can fix mistakes and improve it. [Should]
 - US-15 As a student, I want to bookmark explanations
   so that I can come back to them before the exam. [Could]
+  - US-16 As a student, I want to join a study group and chat with its members
+  so that we can study together. [Should]
+- US-17 As a student, I want to calculate my GPA
+  so that I know whether I am at risk of an academic warning. [Should]
 
 ## 3. Acceptance criteria
 Top 5 stories. The full scenarios are in the GitHub Issues.
@@ -145,6 +149,8 @@ Feature: Rate an explanation
 - NFR-02 (Performance) An explanation page loads in < 2 s. [Should]
 - NFR-03 (Performance) An AI summary or quiz is shown in < 10 s. [Could]
 - NFR-04 (Security) Passwords are stored hashed (bcrypt, cost >= 12). [Must]
+- - NFR-05 (Usability) A new student finds and opens an explanation in under 1 minute without help. [Should]
+- NFR-06 (Availability) The system is available 99% of the time during the exam period, measured monthly. [Could]
 
 ## 5. MVP scope
 Must stories in the MVP: US-13, US-10, US-02, US-01, US-03, US-04
@@ -152,5 +158,5 @@ Must NFR in the MVP: NFR-04
 Reason: together they let a student register, an admin create subjects,
 an explainer post an explanation, and classmates search, read and rate it,
 with safely stored passwords. The Should and Could stories (US-05 to US-09,
-US-11, US-12, US-14, US-15) stay in the backlog. The AI summary and quiz
+US-11, US-12, US-14, US-15, US-16, US-17) stay in the backlog. The AI summary and quiz
 (US-07, US-08) come right after the MVP.
