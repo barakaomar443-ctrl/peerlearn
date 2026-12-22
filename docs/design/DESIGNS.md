@@ -146,13 +146,15 @@ sequenceDiagram
   participant P as Explanations Page
   participant R as rating_service
   participant DB as Database
+  participant Ev as events
   participant N as notification_service
   St->>P: choose 1 to 5
   P->>R: rate_explanation()
   R->>DB: check author
   alt allowed
     R->>DB: INSERT or UPDATE rating
-    R->>N: notify author
+    R->>Ev: publish rated
+    Ev->>N: notify author
     R-->>P: success
   else own explanation or invalid
     R-->>P: error message

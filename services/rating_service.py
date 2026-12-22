@@ -8,6 +8,7 @@ Rules enforced here:
 """
 
 from database import get_connection
+from services import events
 from utils.validators import validate_rating
 
 
@@ -40,7 +41,7 @@ def rate_explanation(db_path, explanation_id, student_id, score, actor_role):
                 (score, explanation_id, student_id),
             )
             conn.commit()
-            _notify_rating(db_path, explanation_id, student_id, score, updated=True)
+            events.publish("rated", db_path=db_path, explanation_id=explanation_id, student_id=student_id, score=score, updated=True)
             return existing["id"], None
 
         conn.execute(
@@ -49,25 +50,25 @@ def rate_explanation(db_path, explanation_id, student_id, score, actor_role):
             (explanation_id, student_id, score),
         )
         conn.commit()
-        _notify_rating(db_path, explanation_id, student_id, score, updated=False)
+        events.publish("rated", db_path=db_path, explanation_id=explanation_id, student_id=student_id, score=score, updated=False)
         return get_user_rating(db_path, explanation_id, student_id), None
     finally:
         conn.close()
 
 
 def _notify_rating(db_path, explanation_id, student_id, score, updated):
-    """Fire a notification to the explanation author (never to self)."""
-    try:
-        from services import notification_service
+    """Subscriber: notify the explanation author."""
+    from services import notification_service
 
-        verb = "updated" if updated else "rated"
-        notification_service.notify_explanation_author(
-            db_path, explanation_id, student_id,
-            f"Someone {verb} your explanation {score}/5",
-            category="rating",
-        )
-    except Exception:
-        pass  # notifications must never break rating
+    verb = "updated" if updated else "rated"
+    notification_service.notify_explanation_author(
+        db_path, explanation_id, student_id,
+        f"Someone {verb} your explanation {score}/5",
+        category="rating",
+    )
+
+
+events.subscribe("rated", _notify_rating)
 
 
 def get_user_rating(db_path, explanation_id, student_id):
