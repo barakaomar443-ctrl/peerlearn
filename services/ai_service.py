@@ -366,12 +366,24 @@ def _build_request(status: dict, system: str, messages: list, max_tokens: int,
     return f"{_base_url(provider)}/chat/completions", headers, payload
 
 
-def _extract_text(provider: str, data: dict) -> str:
-    if provider == "ollama":
-        return data["message"]["content"]
-    if provider == "anthropic":
-        return "".join(b.get("text", "") for b in data["content"] if b.get("type") == "text")
+def _ollama_text(data: dict) -> str:
+    return data["message"]["content"]
+
+
+def _anthropic_text(data: dict) -> str:
+    return "".join(b.get("text", "") for b in data["content"] if b.get("type") == "text")
+
+
+def _openai_text(data: dict) -> str:
     return data["choices"][0]["message"]["content"] or ""
+
+
+# Strategy: one parsing function per provider, OpenAI format is the default
+_TEXT_EXTRACTORS = {"ollama": _ollama_text, "anthropic": _anthropic_text}
+
+
+def _extract_text(provider: str, data: dict) -> str:
+    return _TEXT_EXTRACTORS.get(provider, _openai_text)(data)
 
 
 def _complete(system: str, messages: list, max_tokens: int = 700, json_mode: bool = False):
