@@ -13,14 +13,16 @@ rectangle "PeerLearn" {
   usecase "Search Explanations" as UC2
   usecase "View Explanation" as UC3
   usecase "Rate Explanation" as UC4
-  usecase "Ask Question" as UC5
+  usecase "Comment on Explanation" as UC5
   usecase "Bookmark Explanation" as UC6
   usecase "Get AI Summary" as UC7
   usecase "Get AI Quiz" as UC8
   usecase "View Top Explanations" as UC16
+  usecase "Join Study Group" as UC17
+  usecase "Calculate GPA" as UC18
   usecase "Post Explanation" as UC9
   usecase "Edit Explanation" as UC10
-  usecase "Answer Question" as UC11
+  usecase "Reply to Comment" as UC11
   usecase "Manage Subjects" as UC12
   usecase "Remove Explanation" as UC13
   usecase "View Statistics Dashboard" as UC14
@@ -47,6 +49,8 @@ Student -- UC6
 Student -- UC7
 Student -- UC8
 Student -- UC16
+Student -- UC17
+Student -- UC18
 Explainer -- UC9
 Explainer -- UC10
 Explainer -- UC11
